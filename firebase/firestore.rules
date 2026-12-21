@@ -1,0 +1,130 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isChatParticipant(chatId) {
+      return isSignedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+    }
+
+    function isValidDisplayName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 50;
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.matches('^\\+[1-9][0-9]{6,14}$');
+    }
+
+    function isValidMessageText(text) {
+      return text is string && text.size() >= 1 && text.size() <= 4000;
+    }
+
+    // Users collection:
+    // - Do NOT allow listing the entire user directory.
+    // - Signed-in users may read an individual profile (for active chats/presence).
+    // - Only the profile owner can create/update their own profile.
+    // - Account deletion is performed via Cloud Function (Admin SDK).
+    match /users/{uid} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && isValidDisplayName(request.resource.data.displayName)
+        && isValidPhone(request.resource.data.phoneNumber)
+        && request.resource.data.phoneNumber == request.auth.token.phone_number;
+
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.phoneNumber == resource.data.phoneNumber
+        && isValidDisplayName(request.resource.data.displayName)
+        && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 140))
+        && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || request.resource.data.photoURL is string);
+
+      allow delete: if false;
+    }
+
+    // Chats collection:
+    // - Only participants can read a chat document.
+    // - Chat creation is performed server-side via createPrivateChat Cloud Function
+    //   to prevent duplicates and validate target user existence.
+    // - Participants may only update lastMessage summary fields.
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow create: if false;
+
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['lastMessage', 'lastMessageAt', 'lastMessageSenderId', 'lastMessageId'])
+        && request.resource.data.lastMessageSenderId == request.auth.uid
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 120;
+
+      allow delete: if false;
+
+      // Messages subcollection:
+      // - Only chat participants can read messages.
+      // - A sender can create messages ONLY under their own UID with initial status 'sent'.
+      // - Delivered/read status transitions are enforced server-side via Cloud Functions.
+      match /messages/{messageId} {
+        allow read: if isChatParticipant(chatId);
+
+        allow create: if isChatParticipant(chatId)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.messageType == 'text'
+          && request.resource.data.status == 'sent'
+          && isValidMessageText(request.resource.data.text)
+          && request.resource.data.keys().hasOnly([
+            'senderId', 'text', 'messageType', 'createdAt', 'clientCreatedAt', 'status'
+          ]);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Per-member metadata (unread counts, notification mute preferences).
+      // - Read only by the owning member.
+      // - Member may toggle only notificationEnabled; unreadCount/receipts are server-controlled.
+      match /memberData/{uid} {
+        allow read: if isOwner(uid) && isChatParticipant(chatId);
+        allow create: if false;
+        allow update: if isOwner(uid)
+          && isChatParticipant(chatId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['notificationEnabled'])
+          && request.resource.data.notificationEnabled is bool;
+        allow delete: if false;
+      }
+    }
+
+    // FCM device tokens: strictly private to the owning user.
+    match /deviceTokens/{uid}/tokens/{tokenId} {
+      allow read, create, update, delete: if isOwner(uid)
+        && (request.method == 'delete'
+          || (request.resource.data.token is string && request.resource.data.platform is string));
+    }
+
+    // Internal idempotency collection written only by Cloud Functions.
+    match /processedNotifications/{eventId} {
+      allow read, write: if false;
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

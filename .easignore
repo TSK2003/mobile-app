@@ -1,0 +1,17 @@
+node_modules/
+functions/node_modules/
+.expo/
+dist/
+web-build/
+android/
+ios/
+*.log
+functions/lib/
+.firebase/
+coverage/
+.env
+.env.local
+.env.*.local
+firebase-service-account*.json
+.DS_Store
+Thumbs.db

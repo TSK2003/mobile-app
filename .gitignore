@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds
+android/
+ios/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.apk
+*.aab
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+google-services.json
+GoogleService-Info.plist
+firebase-service-account*.json
+
+# Logs & caches
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+functions/lib/
+.firebase/
+coverage/
+.DS_Store
+Thumbs.db
