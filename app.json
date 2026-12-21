@@ -31,6 +31,7 @@
       "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
+      "./plugins/withNotificationColorFix.js",
       "expo-router",
       [
         "expo-splash-screen",
