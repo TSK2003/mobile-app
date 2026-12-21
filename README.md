@@ -5,7 +5,7 @@
 It works over **mobile data**, **Wi-Fi**, and when **Mobile B connects to Mobile A's mobile hotspot** — both devices communicate through Firebase cloud services over the internet.
 
 ---
-
+srividhyavahini123@gmail.com
 ## 1. Project Overview
 
 - **App Name**: ConnectChat

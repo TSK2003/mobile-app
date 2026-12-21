@@ -11,14 +11,17 @@ expo-env.d.ts
 # Native builds
 android/
 ios/
+local.properties
 *.orig.*
 *.jks
 *.p8
 *.p12
 *.key
+*.pem
 *.mobileprovision
 *.apk
 *.aab
+credentials.json
 
 # Environment & secrets
 .env
@@ -27,6 +30,7 @@ ios/
 google-services.json
 GoogleService-Info.plist
 firebase-service-account*.json
+.expo-bundle-check/
 
 # Logs & caches
 npm-debug.*
